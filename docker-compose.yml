@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: documents
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d documents"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    ports:
+      - "5432:5432"
+    volumes:
+      # PostgreSQL 18 keeps its data directory inside the versioned tree,
+      # so the volume must be mounted at /var/lib/postgresql.
+      - pgdata:/var/lib/postgresql
+
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://app:app@db:5432/documents
+      APP_ENV: local
+      LOG_LEVEL: INFO
+      LOG_JSON: "true"
+      IMPORT_DIR: /data/imports
+    depends_on:
+      db:
+        condition: service_healthy
+    command:
+      - sh
+      - -c
+      - alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - imports:/data/imports
+
+volumes:
+  pgdata:
+  imports:

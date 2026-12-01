@@ -1,0 +1,1 @@
+# Dependencies are managed by uv: see pyproject.toml and uv.lock.
